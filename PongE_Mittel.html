@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            overflow: hidden;
+        }
+
+        h1 {
+            color: aliceblue;
+            font-family: sans-serif;
+            font-size: 3rem;
+            position: absolute;
+            bottom: 100px;
+        }
+
+        #Spieler1Punkte {
+            top: 50%;
+            left: 35%;
+        }
+
+        #Spieler2Punkte {
+            top: 50%;
+            right: 35%;
+        }
+    </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pong Spiel</title>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+    <h1 id="Spieler1Punkte">0</h1>
+    <h1 id="Spieler2Punkte">0</h1>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        const keysPressed = [];
+        const KEY_UP = 38;//PFEIL_HOCH 38
+        const KEY_DOWN = 40;//PFEIL_UNTEN 40
+        const KEY_W = 87;//TASTE W 87
+        const KEY_S = 83;//TASTE S 83
+        
+        window.addEventListener('keydown', function (e) {
+            keysPressed[e.keyCode] = true;
+        });
+
+        //console.log(e.keyCode);
+
+        window.addEventListener('keyup', function (e) {
+            keysPressed[e.keyCode] = false;
+        });
+
+        window.addEventListener('keyw', function (v) {
+            keysPressed[v.keyCode] = true;
+        });
+
+        window.addEventListener('keys', function (v) {
+            keysPressed[v.keyCode] = false;
+        });
+
+        function vec2(x, y)
+        {
+            return {x: x, y: y};
+        }
+
+        function Ball(pos, velocity, radius)
+        {
+           this.pos = pos;
+           this.velocity = velocity;
+           this.radius = radius;
+           
+           this.update = function() {
+                this.pos.x += this.velocity.x;
+                this.pos.y += this.velocity.y;
+           };
+
+           this.draw = function() {
+                ctx.fillStyle = "#297AE3";
+                ctx.strokeStyle = "#205FB0";
+                ctx.beginPath();
+                ctx.arc(this.pos.x, this.pos.y, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+           };
+
+        }
+
+        function Paddle(pos, velocity, width, height, id)
+        {
+            this.pos = pos;
+            this.velocity = velocity;
+            this.width = width;
+            this.height = height;
+            this.id = id;
+            this.score = 0;
+
+            this.update = function () 
+            {   
+                switch(id)
+                {
+                    case 1:
+                        if (keysPressed[KEY_UP])
+                        {
+                            this.pos.y -= this.velocity.y;
+                        }
+
+                        if (keysPressed[KEY_DOWN])
+                        {
+                            this.pos.y += this.velocity.y;
+                        }
+                        break;
+                }
+            };
+
+            this.draw = function () {
+                ctx.fillStyle = "#297AE3";
+                ctx.fillRect(this.pos.x, this.pos.y, this.width, this.height);
+            };
+
+            this.getHalfWidth = function () 
+            {
+                return this.width / 2;
+            };
+
+            this.getHalfHeight = function () 
+            {
+                return this.height / 2;
+            };
+
+            this.getCenter = function () {
+                return vec2 (
+                    this.pos.x + this.getHalfWidth(),
+                    this.pos.y + this.getHalfHeight(),
+                );
+
+           };
+
+        }
+
+        function paddlCollisionWithTheEdges(Paddle)
+        {
+            if (Paddle.pos.y <= 0)
+            {
+                Paddle.pos.y = 0;
+            }
+
+            if (Paddle.pos.y + Paddle.height >= canvas.height)
+            {
+                Paddle.pos.y = canvas.height - Paddle.height;
+            }
+        }
+
+        function ballCollisionWithTheEdges(ball)
+        {
+            if (ball.pos.y + ball.radius >= canvas.height)
+            {
+                ball.velocity.y *= -1;
+            }
+
+            if (ball.pos.y - ball.radius <= 0)
+            {
+                ball.velocity.y *= -1;
+            }
+
+            //if (ball.pos.x + ball.radius >= canvas.width)
+            //{
+            //    ball.velocity.x *= -1;
+            //}
+            
+            //if (ball.pos.x - ball.radius <= 0)
+            //{
+            //    ball.velocity.x *= -1;
+            //}
+        }
+
+        function ballPaddleCollision(ball, Paddle)
+        {
+            let dx = Math.abs(ball.pos.x - Paddle.getCenter().x);
+            let dy = Math.abs(ball.pos.y - Paddle.getCenter().y);
+
+            if (dx <= (ball.radius + Paddle.getHalfWidth()) && dy <= (Paddle.getHalfHeight() + ball.radius)) {
+                    ball.velocity.x *= -1;
+                    ball.resetSpeed();
+
+            if (ball.velocity.x > 0) {
+                ball.pos.x = Paddle.pos.x + Paddle.width + ball.radius;
+            } else {
+                ball.pos.x = Paddle.pos.x - ball.radius;
+                } 
+            }
+        }
+
+        let lastMoveTime = 0;
+        let Leicht = Math.floor(Math.random()* 19) + 26;
+        let Mittel = Math.floor(Math.random()* 16) + 22;
+        let Schwer = Math.floor(Math.random()* 9) + 15;
+
+
+        function player2AI(ball, paddle2)
+        {
+            let currentTime = Date.now();
+
+            //if (currentTime - lastMoveTime >= 17) {
+            //    lastMoveTime = currentTime;
+            if (currentTime - lastMoveTime >= Mittel) {
+                lastMoveTime = currentTime;
+
+                if (ball.velocity.x > 0)
+                {
+                    if (ball.pos.y > paddle2.pos.y)
+                    {
+                        paddle2.pos.y += paddle2.velocity.y;
+
+                        if (paddle2.pos.y + paddle2.height >= canvas.height)
+                        {
+                            paddle2.pos.y = canvas.height - paddle2.height;
+                        }
+                    }
+
+                    if (ball.pos.y < paddle2.pos.y)
+                    {
+                        paddle2.pos.y -= paddle2.velocity.y;
+
+                        if (paddle2.pos.y <= 0)
+                        {
+                            paddle2.pos.y = 0;
+                        }
+                    }
+
+                }
+            }
+        }
+
+        function respawnBall(ball)
+        {
+            if (ball.velocity.x > 0)
+            {
+                ball.pos.x = canvas.width - 150;
+                ball.pos.y = (Math.random() * (canvas.height - 200)) + 100;
+            }
+
+            if (ball.velocity.x < 0)
+            {
+                ball.pos.x = 150;
+                ball.pos.y = (Math.random() * (canvas.height - 200)) + 100;
+            }
+
+            ball.velocity.x *= -1;
+            ball.velocity.y *= - 1;
+        }
+
+        function increaseScore(ball, paddle1, paddle2)
+        {
+            if (ball.pos.x <= -ball.radius)
+            {
+                paddle2.score += 1;
+                document.getElementById("Spieler2Punkte").innerHTML = paddle2.score;
+                respawnBall(ball);
+            }
+
+            if (ball.pos.x >= canvas.width + ball.radius)
+            {
+                paddle1.score += 1;
+                document.getElementById("Spieler1Punkte").innerHTML = paddle1.score;
+                respawnBall(ball);
+            }
+        }
+
+        function drawGameScene()
+        {
+            ctx.strokeStyle = "#232933";
+
+            ctx.beginPath();
+            ctx.lineWidth = 10;
+            ctx.moveTo(0, 0);
+            ctx.lineTo(canvas.width, 0);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.lineWidth = 10;
+            ctx.moveTo(0, canvas.height);
+            ctx.lineTo(canvas.width, canvas.height);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.lineWidth = 5;
+            ctx.moveTo(0, 0);
+            ctx.lineTo(0, canvas.height);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.lineWidth = 5;
+            ctx.moveTo(canvas.width, 0);
+            ctx.lineTo(canvas.width, canvas.height);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.lineWidth = 3;
+            ctx.moveTo(canvas.width / 2, 0);
+            ctx.lineTo(canvas.width / 2, canvas.height);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(canvas.width / 2, canvas.height / 2, 50, 0, Math.PI * 2);
+            ctx.stroke();
+
+        }
+
+
+        const ball = new Ball(vec2(200, 200), vec2(10, 10), 12);
+        const paddle1 = new Paddle(vec2(5, 50), vec2(15, 15), 15, 160, 1);
+        const paddle2 = new Paddle(vec2(canvas.width - 20, 30), vec2(15, 15), 15, 160, 2);
+
+
+        function gameUpdate() 
+        {
+            ball.update();
+            paddle1.update();
+            paddle2.update();
+            
+            paddlCollisionWithTheEdges(paddle1);
+            paddlCollisionWithTheEdges(paddle2);
+
+            player2AI(ball, paddle2);
+
+            ballCollisionWithTheEdges(ball);
+            ballPaddleCollision(ball, paddle1);
+            ballPaddleCollision(ball, paddle2);
+
+            increaseScore(ball, paddle1, paddle2)
+        }
+
+        function gameDraw() 
+        {  
+            drawGameScene();
+
+            ctx.fillStyle = "rgba(0, 0, 0, 0.3)";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ball.draw();
+            paddle1.draw();
+            paddle2.draw();
+
+        }
+        
+        function gameLoop()
+        {
+            //
+            
+            window.requestAnimationFrame(gameLoop);
+
+            gameUpdate();
+            gameDraw();
+        }
+
+        gameLoop();
+    </script>
+</body>
+</html>
